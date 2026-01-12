@@ -1,0 +1,12 @@
+{
+  "name": "l25.2.p.c3.02.asistente-a-evento-v2---copia-modificaciones",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": ""
+}

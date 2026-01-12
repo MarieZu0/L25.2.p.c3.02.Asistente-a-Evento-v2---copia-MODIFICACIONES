@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Asistentes - VERSIÓN FINAL</title>
+    <meta property="og:title" content="Sistema de Gestión de Asistentes - UCLA (v.02)" />
+    <meta property="og:description" content="Sistema moderno para la gestión de asistentes a evento" />
+    <meta property="og:image" content="https://.vercel.app/resources/logo.png" />
+    <meta property="og:url" content="https://.vercel.app" />
+    <meta property="og:type" content="website" />
+        <link rel="icon" type="image/png" href="./resources/favicon.png" />
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" class="loading-indicator">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <!-- Message Box -->
+    <div id="messageBox" class="message"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1> Sistema de Gestión de Asistentes</h1>
+            <p>Universidad Centroccidental Lisandro Alvarado (UCLA)</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <h3> Panel de Control del Sistema</h3>
+                <p>Sistema completamente funcional con persistencia real</p>
+                <div style="margin-top: 15px;">
+                    <button onclick="cargarDatosEjemplo()" class="btn btn-success">📥 Cargar Datos de Ejemplo</button>
+                    <button onclick="limpiarTodosLosDatos()" class="btn btn-danger">🗑️ Limpiar Todos los Datos</button>
+                    <button onclick="actualizarListas()" class="btn btn-info">🔄 Actualizar Listas</button>
+                </div>
+            </div>
+
+            <!-- Status Banner -->
+            <div id="statusBanner" class="status-banner" style="display: none;">
+                 Sistema iniciado correctamente - Con persistencia real en localStorage
+            </div>
+
+            <!-- Navigation -->
+            <div class="navigation">
+                <button id="nav-asistente" class="nav-btn active" onclick="showSection('asistente')">
+                     Gestión de Asistentes
+                </button>
+                <button id="nav-reporte" class="nav-btn" onclick="showSection('reporte')">
+                     Reportes y Estadísticas
+                </button>
+            </div>
+
+            <!-- Sección de Gestión de Asistentes -->
+            <div id="asistente" class="section active">
+                <div class="form-container">
+                    <h3> Registro de Asistentes</h3>
+                    <form id="asistente-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="inNombre"> Nombre Completo *</label>
+                                <input type="text" id="inNombre" name="nombre" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="inTelefono"> Teléfono *</label>
+                                <input type="tel" id="inTelefono" name="telefono" placeholder="04141234567" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="inCorreo"> Correo Electrónico *</label>
+                                <input type="email" id="inCorreo" name="correo" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="inTipo"> Tipo de Asistente</label>
+                                <select id="inTipo" name="tipo">
+                                    <option value="estudiante"> Estudiante</option>
+                                    <option value="docente"> Docente</option>
+                                    <option value="familiar"> Familiar</option>
+                                    <option value="otro">Otro</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="inEstado"> Estado</label>
+                                <select id="inEstado" name="estado">
+                                    <option value="asistente"> Asistente</option>
+                                    <option value="confirmado"> Confirmado</option>
+                                    <option value="invitado"> Invitado</option>
+                                </select>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="inObservacion"> Observación</label>
+                                <textarea id="inObservacion" name="observacion" rows="3" placeholder="Notas adicionales sobre el asistente..."></textarea>
+                            </div>
+                        </div>
+
+                        <div style="text-align: center; margin-top: 20px;">
+                            <button type="submit" id="btnGuardar" class="btn btn-success"> Guardar Asistente</button>
+                            <button type="button" onclick="limpiarFormulario()" class="btn"> Limpiar Formulario</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="asistente-content">
+                    <!-- Lista de asistentes se cargará aquí -->
+                </div>
+            </div>
+
+            <!-- Sección de Reportes -->
+            <div id="reporte" class="section">
+                <div id="reporte-content">
+                    <!-- Contenido de reportes se cargará aquí -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===============================
+        // SISTEMA DE GESTIÓN DE ASISTENTES
+        // CON PERSISTENCIA REAL EN localStorage
+        // ===============================
+
+        // Variables globales
+        let currentSection = 'asistente';
+        let modoEdicion = false;
+        let nombreEdicion = '';
+        let asistentes = [];
+
+        // ===============================
+        // CLASE PARA MANEJAR LA PERSISTENCIA
+        // ===============================
+        class SistemaAsistentes {
+            constructor() {
+                this.storageKey = 'sistemaAsistentes_data';
+                this.inicializarDatos();
+            }
+
+            inicializarDatos() {
+                // Cargar datos existentes del localStorage
+                const datosGuardados = localStorage.getItem(this.storageKey);
+                if (datosGuardados) {
+                    try {
+                        asistentes = JSON.parse(datosGuardados);
+                        console.log(' Datos cargados desde localStorage:', asistentes.length, 'asistentes');
+                    } catch (error) {
+                        console.error(' Error al cargar datos guardados:', error);
+                        asistentes = [];
+                    }
+                } else {
+                    asistentes = [];
+                }
+            }
+
+            guardarDatos() {
+                try {
+                    localStorage.setItem(this.storageKey, JSON.stringify(asistentes));
+                    console.log(' Datos guardados en localStorage:', asistentes.length, 'asistentes');
+                } catch (error) {
+                    console.error(' Error al guardar datos:', error);
+                }
+            }
+
+            limpiarDatos() {
+                localStorage.removeItem(this.storageKey);
+                asistentes = [];
+                console.log(' Datos eliminados del localStorage');
+            }
+
+            // Métodos CRUD
+            agregarAsistente(asistente) {
+                const nuevoAsistente = {
+                    id: Date.now(), // ID único basado en timestamp
+                    nombre: asistente.nombre,
+                    telefono: asistente.telefono,
+                    correo: asistente.correo,
+                    tipo: asistente.tipo,
+                    estado: asistente.estado,
+                    observacion: asistente.observacion || '',
+                    evento: 'Evento UCLA',
+                    creadoEl: new Date().toISOString()
+                };
+
+                asistentes.push(nuevoAsistente);
+                this.guardarDatos();
+                return nuevoAsistente;
+            }
+
+            actualizarAsistente(nombreOriginal, datosNuevos) {
+                const indice = asistentes.findIndex(a => a.nombre === nombreOriginal);
+                if (indice !== -1) {
+                    asistentes[indice] = {
+                        ...asistentes[indice],
+                        ...datosNuevos,
+                        id: asistentes[indice].id, // Mantener ID original
+                        creadoEl: asistentes[indice].creadoEl // Mantener fecha original
+                    };
+                    this.guardarDatos();
+                    return asistentes[indice];
+                }
+                return null;
+            }
+
+            eliminarAsistente(nombre) {
+                const indice = asistentes.findIndex(a => a.nombre === nombre);
+                if (indice !== -1) {
+                    const asistenteEliminado = asistentes.splice(indice, 1)[0];
+                    this.guardarDatos();
+                    return asistenteEliminado;
+                }
+                return null;
+            }
+
+            obtenerAsistente(nombre) {
+                return asistentes.find(a => a.nombre === nombre) || null;
+            }
+
+            obtenerTodos() {
+                return [...asistentes]; // Retornar copia para evitar modificaciones directas
+            }
+
+            // Métodos para reportes
+            generarReporte() {
+                const totalAsistentes = asistentes.length;
+                const totalRegistrados = asistentes.filter(a => a.estado === 'asistente').length;
+                const totalConfirmados = asistentes.filter(a => a.estado === 'confirmado').length;
+                const cntInvitadosSinConfirmar = asistentes.filter(a => a.estado === 'invitado').length;
+                const porcentajeSinConfirmar = totalAsistentes > 0 ? (cntInvitadosSinConfirmar / totalAsistentes) * 100 : 0;
+
+                // Contar por tipo
+                const cntPorTipo = {};
+                const tasaAsistentePorTipo = {};
+
+                asistentes.forEach(a => {
+                    if (!cntPorTipo[a.tipo]) cntPorTipo[a.tipo] = 0;
+                    cntPorTipo[a.tipo]++;
+
+                    if (!tasaAsistentePorTipo[a.tipo]) tasaAsistentePorTipo[a.tipo] = 0;
+                    if (a.estado === 'asistente') tasaAsistentePorTipo[a.tipo]++;
+                });
+
+                // Calcular porcentajes por tipo
+                Object.keys(tasaAsistentePorTipo).forEach(tipo => {
+                    if (cntPorTipo[tipo] > 0) {
+                        tasaAsistentePorTipo[tipo] = (tasaAsistentePorTipo[tipo] / cntPorTipo[tipo]) * 100;
+                    }
+                });
+
+                return [{
+                    totalAsistentes,
+                    existeAsistentes: totalAsistentes > 0,
+                    totalRegistrados,
+                    totalConfirmados,
+                    cntInvitadosSinConfirmar,
+                    porcentajeSinConfirmar,
+                    cntPorTipo,
+                    tasaAsistentePorTipo,
+                    nombresAsistentes: asistentes.map(a => a.nombre),
+                    todosLosAsistentes: [...asistentes]
+                }];
+            }
+        }
+
+        // Instanciar el sistema
+        const sistema = new SistemaAsistentes();
+
+        // ===============================
+        // FUNCIONES DE VALIDACIÓN
+        // ===============================
+        function validarTelefono(telefono) {
+            return /^04\d{9}$/.test(telefono);
+        }
+
+        function validarEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function validarAsistente(datos) {
+            if (!datos.nombre || datos.nombre.length < 3) {
+                return "El nombre debe tener al menos 3 caracteres";
+            }
+            if (!validarTelefono(datos.telefono)) {
+                return "El teléfono debe tener 11 dígitos y comenzar con 04 (ej: 04141234567)";
+            }
+            if (!validarEmail(datos.correo)) {
+                return "Por favor ingrese un correo electrónico válido";
+            }
+            return null; // Sin errores
+        }
+
+        // ===============================
+        // FUNCIONES DE INTERFAZ
+        // ===============================
+        function mostrarCarga(mostrar) {
+            const indicator = document.getElementById('loadingIndicator');
+            if (indicator) {
+                indicator.classList.toggle('show', mostrar);
+            }
+        }
+
+        function mostrarMensaje(texto, tipo = 'info') {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = texto;
+            messageBox.className = `message ${tipo} show`;
+            
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 4000);
+        }
+
+        function showSection(sectionName) {
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.remove('active');
+            });
+            
+            document.getElementById(sectionName).classList.add('active');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`nav-${sectionName}`).classList.add('active');
+            
+            currentSection = sectionName;
+            
+            // Cargar contenido específico de la sección
+            if (sectionName === 'asistente') {
+                loadAsistenteContent();
+            } else if (sectionName === 'reporte') {
+                loadReporteContent();
+            }
+        }
+
+        // ===============================
+        // FUNCIONES DE LISTA Y REPORTES
+        // ===============================
+        function loadAsistenteContent() {
+            const content = document.getElementById('asistente-content');
+            if (content) {
+                const todosLosAsistentes = sistema.obtenerTodos();
+                
+                if (todosLosAsistentes.length > 0) {
+                    let listHTML = `
+                        <div class="asistente-list">
+                            <h4> Lista de Asistentes Registrados (${todosLosAsistentes.length})</h4>
+                    `;
+                    
+                    todosLosAsistentes.forEach((asistente, index) => {
+                        const tipoClass = `tipo-${asistente.tipo}`;
+                        const estadoClass = `estado-${asistente.estado}`;
+                        
+                        listHTML += `
+                            <div class="asistente-item">
+                                <div class="asistente-info">
+                                    <div class="asistente-nombre">${index + 1}. ${asistente.nombre}</div>
+                                    <div class="asistente-detalles">
+                                        📱 ${asistente.telefono} |  ${asistente.correo}
+                                        <br>
+                                        <span class="asistente-tipo ${tipoClass}">${asistente.tipo}</span>
+                                        <span class="asistente-estado ${estadoClass}">${asistente.estado}</span>
+                                        ${asistente.observacion ? `<br> ${asistente.observacion}` : ''}
+                                    </div>
+                                </div>
+                                <div class="asistente-actions">
+                                    <button onclick="editarAsistente('${asistente.nombre}')" class="btn btn-small btn-warning">✏️ Editar</button>
+                                    <button onclick="eliminarAsistente('${asistente.nombre}')" class="btn btn-small btn-danger">🗑️ Eliminar</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    listHTML += '</div>';
+                    content.innerHTML = listHTML;
+                } else {
+                    content.innerHTML = '<div class="asistente-list"><p>No hay asistentes registrados. ¡Agrega el primero!</p></div>';
+                }
+            }
+        }
+
+        function loadReporteContent() {
+            const content = document.getElementById('reporte-content');
+            if (content) {
+                const reporte = sistema.generarReporte();
+                
+                if (reporte && reporte.length > 0) {
+                    const datos = reporte[0];
+                    
+                    let statsHTML = `
+                        <div class="stats-grid">
+                            <div class="stat-card primary">
+                                <div class="stat-number">${datos.totalAsistentes}</div>
+                                <div class="stat-label"> Total Asistentes</div>
+                            </div>
+                            
+                            <div class="stat-card success">
+                                <div class="stat-number">${datos.totalRegistrados}</div>
+                                <div class="stat-label"> Asistentes</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.totalAsistentes > 0 ? ((datos.totalRegistrados/datos.totalAsistentes)*100).toFixed(1) : 0}% del total
+                                </div>
+                            </div>
+                            
+                            <div class="stat-card info">
+                                <div class="stat-number">${datos.totalConfirmados}</div>
+                                <div class="stat-label"> Confirmados</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.totalAsistentes > 0 ? ((datos.totalConfirmados/datos.totalAsistentes)*100).toFixed(1) : 0}% del total
+                                </div>
+                            </div>
+                            
+                            <div class="stat-card warning">
+                                <div class="stat-number">${datos.cntInvitadosSinConfirmar}</div>
+                                <div class="stat-label">Sin Confirmar</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.porcentajeSinConfirmar.toFixed(1)}% del total
+                                </div>
+                            </div>
+                            
+                            <div class="stat-card" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #333;">
+                                <div class="stat-number">${Object.keys(datos.cntPorTipo).length}</div>
+                                <div class="stat-label"> Tipos Diferentes</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    Distribución completa
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h4 style="margin-top: 30px; margin-bottom: 15px;">📈 Distribución por Tipo</h4>
+                        <div class="stats-grid">
+                    `;
+                    
+                    const tipoEmojis = {
+                        'estudiante': '🎓',
+                        'docente': '👨‍🏫',
+                        'familiar': '👨‍👩‍👧‍👦',
+                        'otro': '👤'
+                    };
+                    
+                    Object.keys(datos.cntPorTipo).forEach(tipo => {
+                        const cantidad = datos.cntPorTipo[tipo];
+                        // CORREGIDO: tasaAsistentePorTipo ya contiene el PORCENTAJE, necesitamos el CONTEO
+                        const conteoAsistentesTipo = datos.tasaAsistentePorTipo[tipo] / 100 * cantidad || 0;
+                        const porcentajeTipo = datos.totalAsistentes > 0 ? (cantidad / datos.totalAsistentes) * 100 : 0;
+                        const porcentajeAsistentes = cantidad > 0 ? datos.tasaAsistentePorTipo[tipo] : 0;
+                        
+                        statsHTML += `
+                            <div class="stat-card">
+                                <div class="stat-number">${cantidad}</div>
+                                <div class="stat-label">${tipoEmojis[tipo] || '👤'} ${tipo.charAt(0).toUpperCase() + tipo.slice(1)}</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; color: #666;">
+                                    ${porcentajeTipo.toFixed(1)}% del total<br>
+                                    <strong>${conteoAsistentesTipo.toFixed(0)} asistentes (${porcentajeAsistentes.toFixed(1)}%)</strong>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    statsHTML += `
+                        </div>
+                        
+                        <h4 style="margin-top: 30px; margin-bottom: 15px;"> Porcentajes por Estado</h4>
+                        <div class="stats-grid">
+                            <div class="stat-card success">
+                                <div class="stat-number">${((datos.totalRegistrados/datos.totalAsistentes)*100).toFixed(1)}%</div>
+                                <div class="stat-label"> Asistentes</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.totalRegistrados} de ${datos.totalAsistentes} personas
+                                </div>
+                            </div>
+                            
+                            <div class="stat-card info">
+                                <div class="stat-number">${((datos.totalConfirmados/datos.totalAsistentes)*100).toFixed(1)}%</div>
+                                <div class="stat-label"> Confirmados</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.totalConfirmados} de ${datos.totalAsistentes} personas
+                                </div>
+                            </div>
+                            
+                            <div class="stat-card warning">
+                                <div class="stat-number">${((datos.cntInvitadosSinConfirmar/datos.totalAsistentes)*100).toFixed(1)}%</div>
+                                <div class="stat-label"> Invitados</div>
+                                <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                                    ${datos.cntInvitadosSinConfirmar} de ${datos.totalAsistentes} personas
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 30px;">
+                            <h4>👥 Lista Completa de Asistentes</h4>
+                            <div style="background: #f8f9ff; padding: 15px; border-radius: 8px; margin-top: 10px;">
+                                <p><strong>Total de asistentes registrados: ${datos.totalAsistentes}</strong></p>
+                                <div style="max-height: 400px; overflow-y: auto; margin-top: 15px;">
+                                    <table style="width: 100%; border-collapse: collapse;">
+                                        <thead>
+                                            <tr style="background: #667eea; color: white;">
+                                                <th style="padding: 10px; text-align: left;">#</th>
+                                                <th style="padding: 10px; text-align: left;">Nombre</th>
+                                                <th style="padding: 10px; text-align: left;">Tipo</th>
+                                                <th style="padding: 10px; text-align: left;">Estado</th>
+                                                <th style="padding: 10px; text-align: left;">Teléfono</th>
+                                                <th style="padding: 10px; text-align: left;">Observación</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                    `;
+                    
+                    datos.todosLosAsistentes.forEach((asistente, index) => {
+                        const tipoClass = `tipo-${asistente.tipo}`;
+                        const estadoClass = `estado-${asistente.estado}`;
+                        
+                        statsHTML += `
+                            <tr style="border-bottom: 1px solid #e1e5ff;">
+                                <td style="padding: 10px;">${index + 1}</td>
+                                <td style="padding: 10px; font-weight: 600;">${asistente.nombre}</td>
+                                <td style="padding: 10px;"><span class="asistente-tipo ${tipoClass}">${asistente.tipo}</span></td>
+                                <td style="padding: 10px;"><span class="asistente-estado ${estadoClass}">${asistente.estado}</span></td>
+                                <td style="padding: 10px;">${asistente.telefono}</td>
+                                <td style="padding: 10px; font-size: 0.9em;">${asistente.observacion || '-'}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    statsHTML += `
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    content.innerHTML = statsHTML;
+                } else {
+                    content.innerHTML = '<p>No hay datos para mostrar en el reporte.</p>';
+                }
+            }
+        }
+
+        // ===============================
+        // FUNCIONES DE CONTROL DE ASISTENTES
+        // ===============================
+        window.editarAsistente = function(nombre) {
+            const asistente = sistema.obtenerAsistente(nombre);
+            
+            if (asistente) {
+                modoEdicion = true;
+                nombreEdicion = nombre;
+                
+                document.getElementById('inNombre').value = asistente.nombre;
+                document.getElementById('inTelefono').value = asistente.telefono;
+                document.getElementById('inCorreo').value = asistente.correo;
+                document.getElementById('inTipo').value = asistente.tipo;
+                document.getElementById('inEstado').value = asistente.estado;
+                document.getElementById('inObservacion').value = asistente.observacion || '';
+                
+                const btnGuardar = document.getElementById('btnGuardar');
+                btnGuardar.textContent = ' Actualizar Asistente';
+                btnGuardar.className = 'btn btn-warning';
+                
+                showSection('asistente');
+                mostrarMensaje(` Editando: ${nombre}`, 'info');
+            } else {
+                mostrarMensaje(` Asistente "${nombre}" no encontrado`, 'error');
+            }
+        };
+
+        window.eliminarAsistente = function(nombre) {
+            if (confirm(`¿Está seguro de que desea eliminar a "${nombre}"?`)) {
+                mostrarCarga(true);
+                mostrarMensaje(` Eliminando: ${nombre}`, 'info');
+                
+                setTimeout(() => {
+                    const eliminado = sistema.eliminarAsistente(nombre);
+                    mostrarCarga(false);
+                    
+                    if (eliminado) {
+                        mostrarMensaje(` "${nombre}" eliminado exitosamente`, 'success');
+                        loadAsistenteContent();
+                        loadReporteContent();
+                    } else {
+                        mostrarMensaje(` Error al eliminar asistente`, 'error');
+                    }
+                }, 500);
+            }
+        };
+
+        function limpiarFormulario() {
+            document.getElementById('asistente-form').reset();
+            modoEdicion = false;
+            nombreEdicion = '';
+            
+            const btnGuardar = document.getElementById('btnGuardar');
+            btnGuardar.textContent = ' Guardar Asistente';
+            btnGuardar.className = 'btn btn-success';
+            
+            mostrarMensaje(' Formulario limpiado', 'info');
+        }
+
+        // ===============================
+        // FUNCIONES DE DATOS DE EJEMPLO
+        // ===============================
+        function generarDatosEjemplo() {
+            return [
+
+//DOCENTES:
+{nombre: "Luis Gómez",telefono: "0414-2000002", correo: "luis.gomez@example.com", tipo: "docente", estado: "asistente", observacion: "Participa como ponente invitado"},
+{nombre: "Pedro López", telefono: "0414-2000007", correo: "pedro.lopez@example.com", tipo: "docente", estado: "asistente", observacion: "Responsable de mesa de registro"},
+{nombre: "Javier Silva", telefono: "0414-2000013", correo: "javier.silva@example.com", tipo: "docente", estado: "asistente", observacion: "Encargado de charla principal"},
+{nombre: "Natalia Gil", telefono: "0414-2000019", correo: "natalia.gil@example.com", tipo: "docente", estado: "asistente", observacion: "Se retira antes del cierre"},
+{nombre: "Tomás Acosta", telefono: "0414-2000026", correo: "tomas.acosta@example.com", tipo: "docente", estado: "invitado", observacion: "Pendiente por confirmar por correo"},
+
+ //ESTUDIANTES:
+{nombre: "Ana Pérez", telefono: "0414-2000001", correo: "ana.perez@example.com", tipo: "estudiante", estado: "asistente", observacion: "Llegó puntual y se registró en la entrada"},
+{nombre: "Carlos Díaz", telefono: "0414-2000004", correo: "carlos.diaz@example.com", tipo: "estudiante", estado: "invitado", observacion: "Pendiente por confirmar asistencia"},
+{nombre: "Laura Sánchez", telefono: "0414-2000006", correo: "laura.sanchez@example.com", tipo: "estudiante", estado: "asistente", observacion: "Apoya en logística del evento"},
+{nombre: "Miguel Ruiz", telefono: "0414-2000009", correo: "miguel.ruiz@example.com", tipo: "estudiante", estado: "confirmado", observacion: "Solicitó información sobre transporte"},
+{nombre: "Sofía Herrera", telefono: "0414-2000010", correo: "sofia.herrera@example.com", tipo: "estudiante", estado: "asistente", observacion: "Registrada previamente en la app"},
+{nombre: "Valeria León", telefono: "0414-2000012", correo: "valeria.leon@example.com", tipo: "estudiante", estado: "asistente", observacion: "Interesada en actividades de cierre"},
+{nombre: "Daniel Flores", telefono: "0414-2000015", correo: "daniel.flores@example.com", tipo: "estudiante", estado: "asistente", observacion: "Forma parte del equipo de apoyo"},
+{nombre: "Paula Medina", telefono: "0414-2000017", correo: "paula.medina@example.com", tipo: "estudiante", estado: "asistente", observacion: "Llega en grupo con compañeros"},
+{nombre: "Fernando Ortiz", telefono: "0414-2000018", correo: "fernando.ortiz@example.com", tipo: "estudiante", estado: "invitado", observacion: "A la espera de confirmar horario"},
+{nombre: "Oscar Romero", telefono: "0414-2000020", correo: "oscar.romero@example.com", tipo: "estudiante", estado: "asistente", observacion: "Registrado como voluntario"},
+{nombre: "Héctor Bravo", telefono: "0414-2000022", correo: "hector.bravo@example.com", tipo: "estudiante", estado: "asistente", observacion: "Interesado en sesión de preguntas"},
+{nombre: "Isabel Núñez", telefono: "0414-2000023", correo: "isabel.nunez@example.com", tipo: "estudiante", estado: "asistente", observacion: "Solicita constancia de asistencia"},
+{nombre: "Elisa Fuentes", telefono: "0414-2000025", correo: "elisa.fuentes@example.com", tipo: "estudiante", estado: "asistente", observacion: "Quiere información sobre próximos eventos"},
+{nombre: "Sergio Molina", telefono: "0414-2000028", correo: "sergio.molina@example.com", tipo: "estudiante", estado: "asistente", observacion: "Confirmó el mismo día del evento"},
+{nombre: "Lucía Ramos", telefono: "0414-2000029", correo: "lucia.ramos@example.com", tipo: "estudiante", estado: "confirmado", observacion: "Espera confirmación de transporte"},
+
+//FAMILIARES:
+{nombre: "María Rojas", telefono: "0414-2000003", correo: "maria.rojas@example.com", tipo: "familiar", estado: "asistente", observacion: "Acompaña a estudiante de primer semestre"},
+{nombre: "Andrea Torres", telefono: "0414-2000008", correo: "andrea.torres@example.com", tipo: "familiar", estado: "asistente", observacion: "Indicó que llega 10 minutos tarde"},
+{nombre: "Carolina Mora", telefono: "0414-2000014", correo: "carolina.mora@example.com", tipo: "familiar", estado: "asistente", observacion: "Madre de estudiante invitado"},
+{nombre: "Gabriela Pineda", telefono: "0414-2000021", correo: "gabriela.pineda@example.com", tipo: "familiar", estado: "confirmado", observacion: "Confirmó asistencia con antelación"},
+{nombre: "Patricia Lara", telefono: "0414-2000027", correo: "patricia.lara@example.com", tipo: "familiar", estado: "asistente", observacion: "Indicó que llega con un acompañante"},
+
+//OTROS:
+{nombre: "José Martínez", telefono: "0414-2000005", correo: "jose.martinez@example.com", tipo: "otro", estado: "confirmado", observacion: "Confirmó vía WhatsApp"},
+{nombre: "Diego Castro", telefono: "0414-2000011", correo: "diego.castro@example.com", tipo: "otro", estado: "invitado", observacion: "Invitado por coordinación académica"},
+{nombre: "Ricardo Peña", telefono: "0414-2000016", correo: "ricardo.pena@example.com", tipo: "otro", estado: "confirmado", observacion: "Proveedor invitado confirmado"},
+{nombre: "Marcos Vera", telefono: "0414-2000024", correo: "marcos.vera@example.com", tipo: "otro", estado: "asistente", observacion: "Representante de institución aliada"},
+{nombre: "Andrés Colmenares", telefono: "0414-2000030", correo: "andres.colmenares@example.com", tipo: "otro", estado: "asistente", observacion: "Invitado institucional de cierre"}
+        ];
+        }
+
+        window.cargarDatosEjemplo = function() {
+            if (confirm('¿Desea cargar 30 datos de ejemplo? Esto sobrescribirá los datos actuales.')) {
+                mostrarCarga(true);
+                mostrarMensaje(' Cargando datos de ejemplo...', 'info');
+                
+                setTimeout(() => {
+                    // Limpiar datos actuales
+                    sistema.limpiarDatos();
+                    
+                    // Cargar datos de ejemplo
+                    const datosEjemplo = generarDatosEjemplo();
+                    datosEjemplo.forEach(dato => {
+                        sistema.agregarAsistente(dato);
+                    });
+                    
+                    mostrarCarga(false);
+                    mostrarMensaje(`${datosEjemplo.length} datos de ejemplo cargados exitosamente`, 'success');
+                    loadAsistenteContent();
+                    loadReporteContent();
+                }, 1500);
+            }
+        };
+
+        window.limpiarTodosLosDatos = function() {
+            if (confirm('¿Está seguro de que desea eliminar TODOS los datos?')) {
+                mostrarCarga(true);
+                mostrarMensaje('🗑️ Limpiando todos los datos...', 'info');
+                
+                setTimeout(() => {
+                    sistema.limpiarDatos();
+                    mostrarCarga(false);
+                    mostrarMensaje(' Todos los datos han sido eliminados', 'success');
+                    loadAsistenteContent();
+                    loadReporteContent();
+                }, 1000);
+            }
+        };
+
+        window.actualizarListas = function() {
+            mostrarMensaje('🔄 Actualizando listas...', 'info');
+            loadAsistenteContent();
+            loadReporteContent();
+            setTimeout(() => {
+                mostrarMensaje(' Listas actualizadas', 'success');
+            }, 500);
+        };
+
+        // ===============================
+        // MANEJO DEL FORMULARIO
+        // ===============================
+        const form = document.getElementById('asistente-form');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const datos = {
+                    nombre: document.getElementById('inNombre').value,
+                    telefono: document.getElementById('inTelefono').value,
+                    correo: document.getElementById('inCorreo').value,
+                    tipo: document.getElementById('inTipo').value,
+                    estado: document.getElementById('inEstado').value,
+                    observacion: document.getElementById('inObservacion').value
+                };
+
+                // Validar datos
+                const error = validarAsistente(datos);
+                if (error) {
+                    mostrarMensaje(` ${error}`, 'error');
+                    return;
+                }
+
+                mostrarCarga(true);
+                mostrarMensaje(modoEdicion ? 'Actualizando asistente...' : ' Guardando asistente...', 'info');
+
+                setTimeout(() => {
+                    let resultado;
+                    
+                    if (modoEdicion) {
+                        // Modo edición
+                        resultado = sistema.actualizarAsistente(nombreEdicion, datos);
+                        if (resultado) {
+                            mostrarMensaje(` "${datos.nombre}" actualizado exitosamente`, 'success');
+                        } else {
+                            mostrarMensaje(' Error al actualizar asistente', 'error');
+                        }
+                    } else {
+                        // Modo creación
+                        const existeNombre = sistema.obtenerAsistente(datos.nombre);
+                        if (existeNombre) {
+                            mostrarMensaje(' Ya existe un asistente con ese nombre', 'error');
+                            mostrarCarga(false);
+                            return;
+                        }
+                        
+                        resultado = sistema.agregarAsistente(datos);
+                        if (resultado) {
+                            mostrarMensaje(` "${datos.nombre}" registrado exitosamente`, 'success');
+                        } else {
+                            mostrarMensaje(' Error al guardar asistente', 'error');
+                        }
+                    }
+                    
+                    mostrarCarga(false);
+                    
+                    if (resultado) {
+                        limpiarFormulario();
+                        loadAsistenteContent();
+                        loadReporteContent();
+                    }
+                }, 1000);
+            });
+        }
+
+        // ===============================
+        // VALIDACIONES EN TIEMPO REAL
+        // ===============================
+        const inputTelefono = document.getElementById('inTelefono');
+        if (inputTelefono) {
+            inputTelefono.addEventListener('input', function() {
+                let valor = this.value.replace(/\D/g, ''); // Solo números
+                if (valor.length > 11) valor = valor.substring(0, 11);
+                this.value = valor;
+                
+                if (validarTelefono(valor)) {
+                    this.classList.add('valid');
+                    this.classList.remove('invalid');
+                } else if (valor.length > 0) {
+                    this.classList.add('invalid');
+                    this.classList.remove('valid');
+                } else {
+                    this.classList.remove('valid', 'invalid');
+                }
+            });
+        }
+
+        const inputCorreo = document.getElementById('inCorreo');
+        if (inputCorreo) {
+            inputCorreo.addEventListener('input', function() {
+                this.value = this.value.toLowerCase();
+            });
+        }
+
+        // ===============================
+        // INICIALIZACIÓN
+        // ===============================
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log(' Sistema de Gestión de Asistentes FUNCIONAL iniciado');
+            
+            // Mostrar banner de estado
+            setTimeout(() => {
+                const banner = document.getElementById('statusBanner');
+                if (banner) {
+                    banner.style.display = 'block';
+                    banner.innerHTML = ' Sistema iniciado correctamente - Con persistencia real en localStorage';
+                }
+            }, 1000);
+            
+            // Cargar contenido inicial
+            loadAsistenteContent();
+            loadReporteContent();
+            
+            console.log(' Estado inicial:', sistema.obtenerTodos().length, 'asistentes cargados');
+        });
+    </script>
+</body>
+</html>
